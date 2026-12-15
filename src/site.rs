@@ -407,13 +407,24 @@ impl Site {
             for entry in WalkDir::new(&public)
                 .into_iter()
                 .filter_map(|entry| entry.ok())
-                .filter(|entry| entry.file_type().is_file())
+                .filter(|entry| {
+                    // Never follow symlinks out of public/ while exporting assets.
+                    !entry.file_type().is_symlink() && entry.file_type().is_file()
+                })
             {
                 let rel = entry
                     .path()
                     .strip_prefix(&public)
                     .map_err(Error::from)?
                     .to_path_buf();
+                if rel.components().any(|component| {
+                    !matches!(component, std::path::Component::Normal(_))
+                }) {
+                    return Err(Error::msg(format!(
+                        "refusing to write outside dist/: `{}`",
+                        rel.display()
+                    )));
+                }
                 written.insert(rel.clone());
                 write_if_changed(&dist.join(&rel), &std::fs::read(entry.path())?)?;
             }
@@ -609,7 +620,7 @@ impl Site {
                  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
                  <title>Page not found · {title}</title>\
                  <link rel=\"stylesheet\" href=\"{css}\"></head>\
-                 <body><main style=\"max-width:40rem;margin:4rem auto;font-family:system-ui,sans-serif;padding:0 1rem\">\
+                 <body><main>\
                  <h1>Page not found</h1><p>The page you asked for does not exist.</p>\
                  <p><a href=\"{home}\">Go home</a></p></main></body></html>",
                 lang = escape(&self.config.lang),

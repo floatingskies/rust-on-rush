@@ -14,7 +14,8 @@ cargo install --path .        # installs the `rush` binary
 cargo run -- build
 ```
 
-Requirements: Rust 1.75 or newer.
+Requirements: Rust 1.75 or newer. Current version: **1.0.0** (see
+[`CHANGELOG.md`](CHANGELOG.md)).
 
 ## Quick start
 
@@ -183,8 +184,11 @@ warning, and still shown by `rush serve`. Delete the line to publish.
 
 The development server listens on `127.0.0.1` only and sends
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
-`X-Frame-Options: SAMEORIGIN` and `Cache-Control: no-store`. It is not a public
-server.
+`X-Frame-Options: SAMEORIGIN`, `Cache-Control: no-store`, a strict
+`Content-Security-Policy`, `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Resource-Policy: same-origin`. It answers only `GET` and `HEAD`.
+It is not a public server. `build` skips symlinks in `public/` and refuses to
+write outside `dist/`.
 
 ## Deploy
 

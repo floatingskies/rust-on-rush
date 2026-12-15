@@ -1,6 +1,6 @@
 [package]
 name = "rust-on-rush"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 rust-version = "1.75"
 description = "Convention-over-configuration web framework and static site generator written in Rust"

@@ -483,3 +483,16 @@ fn entries_render_in_their_own_language() {
         "{fallback}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn build_skips_symlinks_in_public() {
+    let (dir, root) = new_site("symlinks");
+    let secret = dir.path().join("secret.txt");
+    fs::write(&secret, "private").unwrap();
+    std::os::unix::fs::symlink(&secret, root.join("public/secret.txt")).unwrap();
+
+    Site::load(&root).unwrap().build(None).unwrap();
+    assert!(!root.join("dist/secret.txt").exists());
+}
+

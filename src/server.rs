@@ -13,11 +13,19 @@ use tiny_http::{Header, Method, Response, Server};
 /// The development server listens on localhost only. These headers keep a page
 /// opened from it from being framed, sniffed or cached, even if a template
 /// forgets them. They are not needed in dist/: static hosts set their own.
-const SECURITY_HEADERS: [(&str, &str); 4] = [
+const SECURITY_HEADERS: [(&str, &str); 7] = [
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
     ("X-Frame-Options", "SAMEORIGIN"),
     ("Cache-Control", "no-store"),
+    (
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; \
+         script-src 'self'; object-src 'none'; base-uri 'self'; \
+         form-action 'self'; frame-ancestors 'self'",
+    ),
+    ("Cross-Origin-Opener-Policy", "same-origin"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
 ];
 
 fn security_headers<R: std::io::Read>(mut response: Response<R>) -> Response<R> {
@@ -48,9 +56,24 @@ pub fn serve(root: &Path, port: u16, base_url: Option<&str>) -> Result<()> {
         let url = request.url().to_string();
         let path = url.split(['?', '#']).next().unwrap_or("/").to_string();
 
-        let reply = dispatch(&site, &base, &path);
+        let reply = if method == Method::Get || method == Method::Head {
+            dispatch(&site, &base, &path)
+        } else {
+            Reply::NotAllowed
+        };
 
         let response = match reply {
+            Reply::NotAllowed => {
+                println!("{method} {path} → 405");
+                let allow = Header::from_bytes("Allow", "GET, HEAD")
+                    .map_err(|_| Error::msg("bad allow header"))?;
+                let header = Header::from_bytes("Content-Type", "text/plain; charset=utf-8")
+                    .map_err(|_| Error::msg("bad content-type header"))?;
+                Response::from_data(b"method not allowed\n".to_vec())
+                    .with_header(allow)
+                    .with_header(header)
+                    .with_status_code(405)
+            }
             Reply::Redirect(location) => {
                 println!("{method} {path} → 302 {location}");
                 let header = Header::from_bytes("Location", location.as_str())
@@ -111,6 +134,7 @@ fn site_path(base: &str, path: &str) -> String {
 }
 
 enum Reply {
+    NotAllowed,
     Found(String, Vec<u8>),
     Missing(Vec<u8>),
     Redirect(String),
@@ -263,7 +287,22 @@ fn content_type(path: &Path) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::site_path;
+    use super::{site_path, SECURITY_HEADERS};
+
+    #[test]
+    fn security_headers_include_http_policy() {
+        let names: Vec<&str> = SECURITY_HEADERS.iter().map(|(n, _)| *n).collect();
+        assert!(names.contains(&"Content-Security-Policy"));
+        assert!(names.contains(&"Cross-Origin-Opener-Policy"));
+        assert!(names.contains(&"Cross-Origin-Resource-Policy"));
+        let csp = SECURITY_HEADERS
+            .iter()
+            .find(|(name, _)| *name == "Content-Security-Policy")
+            .map(|(_, value)| *value)
+            .unwrap();
+        assert!(csp.contains("default-src 'self'"));
+        assert!(csp.contains("object-src 'none'"));
+    }
 
     #[test]
     fn strips_the_base_only_on_a_segment_boundary() {
