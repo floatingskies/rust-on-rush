@@ -4,12 +4,12 @@ under `content/`.
 
 ## Structure
 
-- `config/routes.toml` — site title, `base_url` and the route table.
-- `app/controllers/` — one TOML file per route: which view to render and which
+- `config/routes.toml`: site title, `base_url` and the route table.
+- `app/controllers/`: one TOML file per route: which view to render and which
   data to load.
-- `app/models/` — collection definitions.
-- `app/views/` — layout, partials and pages.
-- `public/` — assets copied as-is into `dist/`.
+- `app/models/`: collection definitions.
+- `app/views/`: layout, partials and pages.
+- `public/`: assets copied as-is into `dist/`.
 
 ## Deploy
 

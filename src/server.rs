@@ -13,7 +13,7 @@ use tiny_http::{Header, Method, Response, Server};
 /// The development server listens on localhost only. These headers keep a page
 /// opened from it from being framed, sniffed or cached, even if a template
 /// forgets them. They are not needed in dist/: static hosts set their own.
-const SECURITY_HEADERS: [(&str, &str); 7] = [
+const SECURITY_HEADERS: [(&str, &str); 9] = [
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
     ("X-Frame-Options", "SAMEORIGIN"),
@@ -22,11 +22,32 @@ const SECURITY_HEADERS: [(&str, &str); 7] = [
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data:; style-src 'self'; \
          script-src 'self'; object-src 'none'; base-uri 'self'; \
-         form-action 'self'; frame-ancestors 'self'",
+         form-action 'self'; frame-ancestors 'self'; manifest-src 'self'; \
+         media-src 'self'; worker-src 'none'",
     ),
     ("Cross-Origin-Opener-Policy", "same-origin"),
     ("Cross-Origin-Resource-Policy", "same-origin"),
+    (
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    ),
+    ("X-Permitted-Cross-Domain-Policies", "none"),
 ];
+
+/// Accept only loopback host names, so another site cannot reach the preview
+/// server through DNS rebinding.
+fn host_allowed(value: &str) -> bool {
+    let host = value.trim().to_ascii_lowercase();
+    if host.is_empty() {
+        return false;
+    }
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        rest.split(']').next().unwrap_or(&host)
+    } else {
+        host.rsplit_once(':').map(|(name, _)| name).unwrap_or(&host)
+    };
+    matches!(name, "127.0.0.1" | "localhost" | "::1")
+}
 
 fn security_headers<R: std::io::Read>(mut response: Response<R>) -> Response<R> {
     for (name, value) in SECURITY_HEADERS {
@@ -56,13 +77,30 @@ pub fn serve(root: &Path, port: u16, base_url: Option<&str>) -> Result<()> {
         let url = request.url().to_string();
         let path = url.split(['?', '#']).next().unwrap_or("/").to_string();
 
-        let reply = if method == Method::Get || method == Method::Head {
+        let host = request
+            .headers()
+            .iter()
+            .find(|header| header.field.equiv("Host"))
+            .map(|header| header.value.as_str().to_string())
+            .unwrap_or_default();
+
+        let reply = if !host_allowed(&host) {
+            Reply::BadHost
+        } else if method == Method::Get || method == Method::Head {
             dispatch(&site, &base, &path)
         } else {
             Reply::NotAllowed
         };
 
         let response = match reply {
+            Reply::BadHost => {
+                println!("{method} {path} -> 400 bad host");
+                let header = Header::from_bytes("Content-Type", "text/plain; charset=utf-8")
+                    .map_err(|_| Error::msg("bad content-type header"))?;
+                Response::from_data(b"bad request\n".to_vec())
+                    .with_header(header)
+                    .with_status_code(400)
+            }
             Reply::NotAllowed => {
                 println!("{method} {path} → 405");
                 let allow = Header::from_bytes("Allow", "GET, HEAD")
@@ -134,6 +172,7 @@ fn site_path(base: &str, path: &str) -> String {
 }
 
 enum Reply {
+    BadHost,
     NotAllowed,
     Found(String, Vec<u8>),
     Missing(Vec<u8>),
@@ -287,7 +326,7 @@ fn content_type(path: &Path) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{site_path, SECURITY_HEADERS};
+    use super::{host_allowed, site_path, SECURITY_HEADERS};
 
     #[test]
     fn security_headers_include_http_policy() {
@@ -302,6 +341,22 @@ mod tests {
             .unwrap();
         assert!(csp.contains("default-src 'self'"));
         assert!(csp.contains("object-src 'none'"));
+    }
+
+    #[test]
+    fn allows_only_loopback_hosts() {
+        assert!(host_allowed("127.0.0.1:4000"));
+        assert!(host_allowed("localhost"));
+        assert!(host_allowed("[::1]:4000"));
+        assert!(!host_allowed("example.com"));
+        assert!(!host_allowed(""));
+    }
+
+    #[test]
+    fn security_headers_block_sensors_and_cross_domain_policies() {
+        let names: Vec<&str> = SECURITY_HEADERS.iter().map(|(n, _)| *n).collect();
+        assert!(names.contains(&"Permissions-Policy"));
+        assert!(names.contains(&"X-Permitted-Cross-Domain-Policies"));
     }
 
     #[test]

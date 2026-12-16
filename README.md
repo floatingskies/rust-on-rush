@@ -1,72 +1,115 @@
 # Rust on Rush
 
-A small web framework and static site generator written in Rust, built on
-convention over configuration. `rush init` writes a complete project; `rush
-serve` previews it; `rush build` exports plain HTML, CSS and JS into `dist/`,
-ready for GitHub Pages and GitLab Pages.
+A small framework and static site generator written in Rust. You write
+Markdown and small HTML templates, and it turns them into a fast static site
+made of plain HTML, CSS and JavaScript.
+
+There is no database and no server to keep running. You install one command,
+create a project, edit files and build. The result goes to GitHub Pages,
+GitLab Pages or any folder that serves files.
+
+It is part of the Trails and Rush family, next to
+[Python on Trails](https://github.com/floatingskies/python-on-trails),
+[Rust on Rush](https://github.com/floatingskies/rust-on-rush),
+[Lua on Moonstone](https://github.com/floatingskies/lua-on-moonstone) and
+[Go on Cherrygum](https://github.com/floatingskies/go-on-cherrygum). All four
+share the same folder layout, TOML config, template tags and commands, so what
+you learn here works in the other three.
+
+## If you are new, start here
+
+1. Install the CLI (see [Install](#install)).
+2. Create a site and open it in your browser:
+
+   ```bash
+   rush init my-site
+   cd my-site
+   rush serve
+   ```
+
+   Open <http://127.0.0.1:4000>.
+
+3. Write a post. Create `content/posts/my-first-day.md`:
+
+   ```markdown
+   ---
+   title: "My first day"
+   date: "2026-02-01"
+   tags: [notes]
+   summary: "A short line that appears in lists."
+   ---
+
+   Your text goes here. Markdown works: **bold**, lists, links and code.
+   ```
+
+4. Save the file and reload the page. The post is at `/posts/my-first-day`.
+5. Build and publish:
+
+   ```bash
+   rush build
+   ```
+
+   Upload the `dist/` folder anywhere, or push to GitHub or GitLab and let the
+   included pipeline publish it.
+
+You do not need a special editor, an extension or an AI assistant. Any text
+editor works, and the command above is everything the tool needs.
 
 ## Install
 
 ```bash
 cd rust-on-rush
-cargo install --path .        # installs the `rush` binary
-# or run without installing:
+cargo install --path .        # installs the `rush` binary in ~/.cargo/bin
+# or run it without installing:
 cargo run -- build
 ```
 
 Requirements: Rust 1.75 or newer. Current version: **1.0.0** (see
 [`CHANGELOG.md`](CHANGELOG.md)).
 
-## Quick start
+## What you do as the programmer
 
-```bash
-rush init my-site
-cd my-site
-rush serve                    # http://127.0.0.1:4000
-rush build                    # static site in dist/
-rush build --base-url /my-site
-```
+| I want to... | Do this |
+| --- | --- |
+| Write a post | Create `content/posts/my-post.md` with front matter at the top. The file name becomes the URL. |
+| Add a static page | Run `rush g page contact`, edit `app/views/pages/contact.html`. Put long text in `content/pages/contact.md` and point the controller at it. |
+| Add a list of things (notes, projects, books) | Run `rush g collection notes`. It creates the model, the views, two controllers, two routes and a sample entry. |
+| Change the address of a post | Add `slug: "my-address"` to the front matter. It wins over the file name. |
+| Change the look | Open `public/assets/style.css`. Change the color variables at the top. The whole site follows. |
+| Add translations | Add `languages = ["en", "pt"]` to `config/routes.toml`, create `hello.pt.md` next to `hello.md` and add `config/locales/pt.toml`. |
+| Hide a post while writing | Add `draft: true` to the front matter. `serve` shows it, `build` skips it with a warning. |
+| Publish | Run `rush build` and upload `dist/`. |
 
-## CLI
+## Commands
 
 | Command | What it does |
 | --- | --- |
-| `rush init <name> [--force]` | Creates the full project: layout, pages, a `posts` collection, assets and the two CI files. |
-| `rush generate page <name>` (alias `rush g page`) | Creates `app/controllers/<name>.toml`, `app/views/pages/<name>.html` and a `[[routes]]` entry. |
-| `rush generate collection <name>` (alias `rush g collection`) | Creates the model, `content/<name>/` with a sample entry, index + show views, two controllers and two routes. |
-| `rush serve [--port 4000] [--base-url /subpath]` | Development server. Renders on every request, with live reload in the browser. Preview and build share one code path. |
-| `rush build [--base-url /subpath]` | Writes `dist/`: pretty URLs, `404.html`, `.nojekyll`, and a copy of `public/`. |
+| `rush init <name> [--force]` | Creates a complete project: layout, pages, a `posts` collection, starter CSS, assets and CI files. |
+| `rush generate page <name>` (alias `rush g page`) | Creates the controller, the view and the route for `/<name>`. |
+| `rush generate collection <name>` (alias `rush g collection`) | Creates the model, the content folder with a sample entry, index and show views, two controllers and two routes. |
+| `rush serve [-p PORT] [--base-url /subpath]` | Starts the local preview at `http://127.0.0.1:4000`. Renders on every request, shows drafts and reloads the browser when a file changes. |
+| `rush build [--base-url /subpath]` | Writes the static site into `dist/` with clean URLs, `404.html`, `.nojekyll`, `sitemap.xml`, `robots.txt` and `feed.xml` when configured. |
+| `rush version` | Prints the version. |
 
-## Collections at scale
+`build` keeps files whose bytes did not change and removes files it no longer produces.
 
-`app/models/<name>.toml` takes three extra fields:
-
-| Field | What it does |
-| --- | --- |
-| `per_page` | Splits the list route into `/posts`, `/posts/page/2`, and so on. Templates get `pagination`. |
-| `tags` | Writes `/tags` and `/tags/<tag>` from `app/views/pages/tags.html` and `tag.html`. |
-| `feed` | Writes `dist/feed.xml` (Atom). Needs `url` in `config/routes.toml`. |
-
-`rush build` writes only files whose bytes changed, and deletes files it no
-longer produces. Slugs follow the path inside the content folder; a `slug:` key
-in the front matter wins.
-
-## Project layout written by `init`
+## Project layout
 
 ```
 my-site/
-├── config/routes.toml           # base_url, title, [[routes]]
+├── config/routes.toml           # base_url, title, url, languages, [[routes]]
 ├── app/
-│   ├── controllers/*.toml       # one file per route: template + data
-│   ├── models/*.toml            # collection definitions
+│   ├── controllers/*.toml       # one file per route: template, collection, content
+│   ├── models/*.toml            # collections: source, route, sort, tags, feed
 │   └── views/
 │       ├── layouts/application.html
-│       ├── partials/{nav,footer}.html
-│       └── pages/{home,about,posts,posts_show,404}.html
+│       ├── partials/nav.html
+│       ├── partials/footer.html
+│       └── pages/*.html
 ├── content/
-│   ├── posts/*.md               # collection entries (front matter + Markdown)
+│   ├── posts/*.md               # Markdown with YAML front matter
 │   └── pages/about.md
-├── public/assets/{style.css,app.js}
+├── public/assets/style.css      # copied as-is into dist/
 ├── dist/                        # build output
 ├── .github/workflows/deploy.yml
 └── .gitlab-ci.yml
@@ -87,15 +130,15 @@ nav = true
 `app/controllers/about.toml` says what to render:
 
 ```toml
-template = "pages/about.html"     # relative to app/views/
-content = "content/pages/about.md" # optional, rendered into content_html
+template = "pages/about.html"        # relative to app/views/
+content = "content/pages/about.md"   # optional, rendered into content_html
 ```
 
 A controller can also load a collection:
 
 ```toml
 template = "pages/posts.html"
-collection = "posts"     # provides `items`
+collection = "posts"                 # provides items and collection
 ```
 
 `app/models/posts.toml` defines where entries live and what their URL looks
@@ -108,20 +151,21 @@ sort_by = "date"
 order = "desc"
 ```
 
-Entries are Markdown files with YAML front matter. The file name becomes the
-`:slug`, so `content/posts/hello.md` is published at `/posts/hello`.
+Entries are Markdown files with YAML front matter. `content/posts/hello.md` is
+published at `/posts/hello`.
 
 ### Template context
 
 | Variable | Contents |
 | --- | --- |
-| `site.title`, `site.description`, `site.lang`, `site.base_url`, `site.url` | from `config/routes.toml` |
+| `site.title`, `site.description`, `site.lang`, `site.base_url`, `site.url` | values from `config/routes.toml` |
 | `page.title`, `page.description`, `page.path`, `page.url` | current page |
-| `nav` | list of `{title, path, url, active}` for `nav = true` routes |
+| `nav` | list of `{title, path, url, active}` for routes with `nav = true` |
 | `items` | entries of the controller collection |
 | `item` | current entry, on routes with parameters |
-| `content_html` | Markdown of the controller `content` file, or of the current entry, as HTML; print with `\| safe` |
+| `content_html` | Markdown of the controller `content` file or of the current entry, as HTML. Print it with `| safe`. |
 | `collection` | `{name, title, count}` when a collection is loaded |
+| `tags`, `pagination`, `languages`, `tag`, `feed_url` | tag pages, pagination, language switcher and feed link |
 
 Helpers:
 
@@ -131,93 +175,180 @@ Helpers:
 {{ link_to('About', '/about') }}
 ```
 
-`url()` prefixes `base_url`. It leaves `https://`, `mailto:` and `#anchor`
-targets untouched.
+`url()` prefixes `base_url` and leaves `https://`, `mailto:` and `#anchor`
+targets untouched. Values inside `{{ }}` are escaped for HTML by default, so a
+title with `<` or `&` cannot break the page. Use `| safe` only for HTML you
+trust, such as `content_html`.
 
-## The two static-hosting problems
+Tags: `{{ value }}`, `{% if %}`, `{% elif %}`, `{% else %}`, `{% for %}`,
+`{% block %}`, `{% extends %}`, `{% include %}`, `{% set %}`. Filters: `safe`,
+`default`, `upper`, `lower`, `trim`.
 
-### base_url and subpaths
-
-Local preview runs at `/`. Project pages run at `/<repo>/`. Templates only ever
-call `url()`, so no link, stylesheet or image breaks in either place. Override
-the base without editing files:
-
-```bash
-rush build --base-url /meu-repo
-```
-
-`rush serve --base-url /meu-repo` shows the same thing: `/` redirects to
-`/meu-repo/`, and plain paths such as `/about` still work. The prefix only
-matches whole segments (`/demolition` is not inside `/demo`).
-
-### Dev/static parity
-
-`rush serve` and `rush build` use the same renderer. Every collection route is
-pre-rendered with clean URLs:
-
-```
-dist/index.html
-dist/about/index.html
-dist/posts/index.html
-dist/posts/hello/index.html    # /posts/hello works without .html
-dist/404.html                  # served by GitHub Pages and GitLab Pages
-dist/.nojekyll                 # keeps GitHub Pages from running Jekyll
-```
-
-A controller marked `dynamic_only = true` cannot be exported. `rush build` says
-so and skips it, instead of publishing a broken link.
-
-## Sitemap, drafts and safety
-
-Set the absolute address of the published site:
+### Collections extra fields
 
 ```toml
-# config/routes.toml
+per_page = 5       # splits the list into /posts, /posts/page/2, ...
+tags = "/tags"     # writes /tags and /tags/<tag>
+feed = true        # writes dist/feed.xml (Atom), needs url in routes.toml
+```
+
+## The starter theme: Mint Aqua
+
+The generated site comes with `public/assets/style.css`, a small theme built
+on the colors of Linux Mint and Mint-Y-Aqua. The base is Mint-Y: white pages,
+`#ebebed` bars, `#303030` text, `#dfdfdf` borders and `#1f9ede` for focus rings
+and selection. The layout follows the Mint site: a light header with a colored
+top line, a centered footer, serif headings and a comfortable reading width.
+
+Each framework gets its language color as the accent:
+
+| Framework | Accent | Strong variant (text and buttons) |
+| --- | --- | --- |
+| Python on Trails | `#3776ab` | `#27567f` |
+| Rust on Rush | `#dea584` | `#9c5a2d` |
+| Lua on Moonstone | `#000080` | `#000066` |
+| Go on Cherrygum | `#00add8` | `#007c9c` |
+
+You can change them at the top of `style.css` in the `:root` block. The theme
+also includes:
+
+- light and dark mode from `prefers-color-scheme`, with colors chosen for
+  readable contrast;
+- a fluid layout that works from small phones to wide screens, without
+  horizontal scrolling;
+- a skip link to the main content, visible focus outlines, semantic
+  `header`, `nav`, `main` and `footer`, and `aria-current="page"` on the
+  active nav link;
+- reduced motion support, so animations and smooth scrolling respect the
+  system setting;
+- no inline styles or scripts, so the strict Content Security Policy works
+  without exceptions.
+
+The CSS is plain and commented. Copy a rule, change a variable, reload. You do
+not need a preprocessor or a build step for styles.
+
+## Security built in
+
+The preview server sends these headers on every response:
+
+- `Content-Security-Policy`: `default-src 'self'`, same origin images, styles
+  and scripts, no plugins, no workers, no third party frames;
+- `X-Content-Type-Options: nosniff`;
+- `Referrer-Policy: no-referrer`;
+- `X-Frame-Options: SAMEORIGIN`;
+- `Cross-Origin-Opener-Policy: same-origin`;
+- `Cross-Origin-Resource-Policy: same-origin`;
+- `Permissions-Policy`: camera, microphone, geolocation, payment and USB are
+  off;
+- `X-Permitted-Cross-Domain-Policies: none`;
+- `Cache-Control: no-store` while you develop.
+
+It also:
+
+- listens on `127.0.0.1` only and accepts only `localhost`, `127.0.0.1` and
+  `::1` in the `Host` header, which blocks DNS rebinding from other sites;
+- answers only `GET` and `HEAD`; any other method gets `405` with
+  `Allow: GET, HEAD`;
+- rejects NUL bytes and path traversal in the request path;
+- escapes template values by default.
+
+The build step:
+
+- refuses to write outside `dist/`;
+- skips symlinks in `public/`, so a link cannot copy a private file into the
+  site;
+- produces plain files with no runtime, no cookies and no database, so there
+  is no server-side surface to patch after deploy.
+
+The preview server is for your computer only. Do not expose it to the
+internet.
+
+## Why this instead of Ruby on Rails
+
+Rails is a great tool for dynamic applications with a database, user accounts
+and an admin area. The Trails family is for the other common job: a personal
+site, blog, documentation or portfolio that should be fast, cheap and easy to
+publish.
+
+| | Trails and Rush family | Ruby on Rails |
+| --- | --- | --- |
+| What it produces | Static HTML, CSS and JS in `dist/` | A running Ruby application |
+| What you install | One CLI (and its language runtime) | Ruby, Bundler, gems, database, web server |
+| Hosting | Any static host or folder, often free | A server or platform that runs Ruby and a database |
+| Database | None | Yes |
+| Time to first page | One command, one folder | Create app, install gems, migrate database |
+| Security surface | Files only, no runtime in production | Framework, gems and server must be updated |
+| Learning curve | A few TOML files, one template language, Markdown | Full MVC framework with many conventions |
+| Offline and AI free | Yes, the CLI does everything locally | Yes, but needs more setup |
+
+What Rails has that this does not (yet): forms with validation, databases,
+sessions, user accounts, admin panels, background jobs, uploads and mailers.
+If you need those, use Rails or a small backend. If you need a site made of
+pages and posts with no server, this family is enough.
+
+The improvement roadmap shared by the four frameworks lives in `PLAN.md`
+in the `frameworks` folder, next to the four repositories.
+
+## Sitemap, drafts, languages and base_url
+
+Set the absolute address of the published site in `config/routes.toml`:
+
+```toml
 url = "https://user.github.io/my-site"
 ```
 
-`rush build` then writes `dist/sitemap.xml` (every page, every language) and
-`dist/robots.txt`. Without `url`, neither file is written.
+Then `rush build` writes `dist/sitemap.xml` with every page and every
+language, `dist/robots.txt` and `dist/feed.xml` when a collection has
+`feed = true`. Without `url`, these files are not written.
 
-An entry with `draft: true` in its front matter is skipped by `build` with a
-warning, and still shown by `rush serve`. Delete the line to publish.
+A post with `draft: true` is shown by the preview and skipped by `build` with a
+warning. Delete the line to publish it.
 
-The development server listens on `127.0.0.1` only and sends
-`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
-`X-Frame-Options: SAMEORIGIN`, `Cache-Control: no-store`, a strict
-`Content-Security-Policy`, `Cross-Origin-Opener-Policy: same-origin` and
-`Cross-Origin-Resource-Policy: same-origin`. It answers only `GET` and `HEAD`.
-It is not a public server. `build` skips symlinks in `public/` and refuses to
-write outside `dist/`.
+For a site in several languages, set
+`languages = ["en", "pt"]` and `default_language = "en"` in
+`config/routes.toml`. The default language lives at `/` and the others at
+`/pt/`, `/es/` and so on. `hello.pt.md` is the Portuguese version of
+`hello.md`. Interface strings go in `config/locales/<code>.toml` and are read
+with `{{ t('key') }}`.
+
+Local preview runs at `/`, but project pages live under `/<repo>/`. Templates
+only call `url()`, so nothing breaks in either place. You can override the base
+without editing files:
+
+```bash
+rush build --base-url /my-repo
+```
 
 ## Deploy
 
 ### GitHub Pages
 
-```bash
-git init && git add . && git commit -m "initial site"
-git remote add origin git@github.com:you/my-site.git
-git push -u origin main
-```
-
-Then **Settings → Pages → Source: GitHub Actions**. `.github/workflows/deploy.yml`
-reads `${{ github.event.repository.name }}`, uses `--base-url /<repo>` unless
-the repository is `<owner>.github.io`, uploads `dist/` with
-`actions/upload-pages-artifact` and publishes with `actions/deploy-pages`.
+1. Create a repository on GitHub and push the project to `main`.
+2. Open **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. The included `.github/workflows/deploy.yml` installs the CLI, detects the
+   repository name, builds with `--base-url /<repo>` unless the repository is
+   `<owner>.github.io`, and publishes `dist/`.
 
 ### GitLab Pages
 
-Push to GitLab. `.gitlab-ci.yml` builds with `--base-url /$CI_PROJECT_NAME`
-(or `/` for `*.gitlab.io` pages), moves `dist/` to `public/` and exposes
-`artifacts: paths: [public]`.
+Push the project to GitLab. The included `.gitlab-ci.yml` builds with
+`--base-url /$CI_PROJECT_NAME` (or `/` for `*.gitlab.io` pages), moves `dist/`
+to `public/` and keeps it as an artifact.
 
 Both pipelines install the CLI with `cargo install rust-on-rush`. To install
-from a repository instead, set the `RUSH_GIT` variable, for example
-`RUSH_GIT=https://github.com/you/rust-on-rush`.
+from a fork instead, set the `RUSH_GIT` variable, for example
+`RUSH_GIT=https://github.com/you/rust-on-rush`. The install is cached between
+runs; bump `CACHE_VERSION` in the workflow to force a fresh install.
 
-The install is cached between runs (`~/.rush-tools` on GitHub, `.tools/` on
-GitLab), so only the first pipeline pays for it. Bump `CACHE_VERSION` in the
-workflow to force a fresh install.
+## Good to know
+
+- Rust 1.75 or newer is needed to compile the CLI. After that, `rush` is a
+  single binary with no runtime dependencies.
+- Templates use MiniJinja, a close relative of Jinja2.
+- Markdown uses `pulldown-cmark`.
+- `serve` and `build` share the same renderer, so what you preview is what you
+  publish.
+- If you change the code, run `cargo test` and `cargo clippy --all-targets`.
 
 ## Development
 
@@ -227,9 +358,6 @@ cargo test
 cargo clippy --all-targets
 ```
 
-The test suite covers project creation, `url()` resolution for `/` and
-`/subpath`, and a full build of `dist/`.
-
 ## License
 
-MIT
+MIT. See [`LICENSE`](LICENSE).
