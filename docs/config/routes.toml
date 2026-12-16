@@ -1,0 +1,23 @@
+# Documentation site for Rust on Rush.
+# Built with Rust on Rush itself and published by .github/workflows/pages.yml.
+base_url = "/"
+title = "Rust on Rush Docs"
+description = "Documentation for Rust on Rush, a small static site generator built on convention over configuration."
+lang = "en"
+url = "https://floatingskies.github.io/rust-on-rush"
+
+[[routes]]
+path = "/"
+controller = "home"
+title = "Home"
+nav = true
+
+[[routes]]
+path = "/guide"
+controller = "guide_index"
+title = "Guide"
+nav = true
+
+[[routes]]
+path = "/guide/:slug"
+controller = "guide_show"

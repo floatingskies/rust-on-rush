@@ -1,5 +1,7 @@
 # Rust on Rush
 
+Documentation: https://floatingskies.github.io/rust-on-rush/ (built with Rust on Rush itself).
+
 A small framework and static site generator written in Rust. You write
 Markdown and small HTML templates, and it turns them into a fast static site
 made of plain HTML, CSS and JavaScript.
